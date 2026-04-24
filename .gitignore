@@ -1,0 +1,60 @@
+# Environment & secrets — NEVER commit
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+venv/
+.venv/
+env/
+*.pyc
+
+# Models & large files
+*.bin
+*.pt
+*.pth
+*.safetensors
+*.onnx
+*.pkl
+
+# Node
+node_modules/
+frontend/dist/
+frontend/.vite/
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Logs
+*.log
+supervisor/logs/
+/tmp/
+
+# Test artifacts
+images_testing/
+test-dedup.jpg
+*.jpg
+*.jpeg
+*.png
+!README_assets/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Supervisor runtime
+supervisor/supervisord.pid
+supervisor/supervisord.sock

@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>SeenSense - Capture</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: #000;
+      color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    #video {
+      width: 100%;
+      flex: 1;
+      object-fit: cover;
+    }
+
+    canvas { display: none; }
+
+    .controls {
+      padding: 12px 16px;
+      background: #111;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .server-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .server-row label {
+      font-size: 13px;
+      white-space: nowrap;
+      color: #aaa;
+    }
+
+    .server-row input {
+      flex: 1;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid #333;
+      background: #1a1a1a;
+      color: #fff;
+      font-size: 14px;
+      font-family: monospace;
+    }
+
+    .action-row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    #toggleBtn {
+      padding: 10px 24px;
+      border: none;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    #toggleBtn.start { background: #22c55e; color: #000; }
+    #toggleBtn.stop  { background: #ef4444; color: #fff; }
+
+    .status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: #aaa;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #555;
+      flex-shrink: 0;
+    }
+
+    .dot.idle    { background: #555; }
+    .dot.sending { background: #facc15; }
+    .dot.ok      { background: #22c55e; }
+    .dot.error   { background: #ef4444; }
+
+    /* Voice row */
+    .voice-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    #voiceBtn {
+      padding: 8px 18px;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      background: #334155;
+      color: #fff;
+      transition: background 0.2s;
+      white-space: nowrap;
+    }
+
+    #voiceBtn.active { background: #6366f1; }
+
+    .voice-status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .voice-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background: #555;
+      transition: background 0.2s;
+    }
+
+    .voice-dot.off       { background: #555; }
+    .voice-dot.listening { background: #6366f1; animation: pulse 1.6s infinite; }
+    .voice-dot.recording { background: #ef4444; animation: pulse 0.6s infinite; }
+    .voice-dot.thinking  { background: #facc15; animation: pulse 0.8s infinite; }
+    .voice-dot.speaking  { background: #22c55e; animation: pulse 1s infinite; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.3; }
+    }
+
+    #voiceLabel {
+      color: #aaa;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    #transcriptText {
+      color: #e2e8f0;
+      font-style: italic;
+      font-size: 12px;
+      min-height: 16px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="controls">
+    <div class="server-row">
+      <label for="serverUrl">Server:</label>
+      <input id="serverUrl" type="text" placeholder="http://192.168.1.x:8000">
+    </div>
+    <div class="action-row">
+      <button id="toggleBtn" class="start">Start Capture</button>
+      <div class="status">
+        <span class="dot" id="dot"></span>
+        <span id="statusText">Idle</span>
+        <span>&mdash;</span>
+        <span id="frameCount">0</span>
+        <span>frames sent</span>
+      </div>
+    </div>
+    <div class="voice-row">
+      <button id="voiceBtn">Mic Off</button>
+      <div class="voice-status">
+        <span class="voice-dot off" id="voiceDot"></span>
+        <span id="voiceLabel">Voice off</span>
+      </div>
+    </div>
+    <div id="transcriptText"></div>
+  </div>
+
+  <video id="video" autoplay playsinline muted></video>
+  <canvas id="canvas"></canvas>
+
+  <script>
+    // ── Camera / frame capture ───────────────────────────────────────────────
+
+    const video          = document.getElementById('video');
+    const canvas         = document.getElementById('canvas');
+    const ctx            = canvas.getContext('2d');
+    const toggleBtn      = document.getElementById('toggleBtn');
+    const serverUrlInput = document.getElementById('serverUrl');
+    const dot            = document.getElementById('dot');
+    const statusText     = document.getElementById('statusText');
+    const frameCountEl   = document.getElementById('frameCount');
+
+    let capturing      = false;
+    let clipIntervalId = null;
+    let feedIntervalId = null;
+    let frameCount     = 0;
+    let sending        = false;
+
+    const saved = localStorage.getItem('seensense_server');
+    if (saved) serverUrlInput.value = saved;
+
+    async function initCamera() {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }
+      });
+      video.srcObject = stream;
+      await video.play();
+      const w = video.videoWidth, h = video.videoHeight;
+      if (h > w) { canvas.width = h; canvas.height = w; }
+      else        { canvas.width = w; canvas.height = h; }
+    }
+
+    function drawRotated() {
+      const w = video.videoWidth, h = video.videoHeight;
+      if (h > w) {
+        ctx.save();
+        ctx.translate(canvas.width / 2, canvas.height / 2);
+        ctx.rotate(-Math.PI / 2);
+        ctx.drawImage(video, -w / 2, -h / 2, w, h);
+        ctx.restore();
+      } else {
+        ctx.drawImage(video, 0, 0, w, h);
+      }
+    }
+
+    function setStatus(state, text) {
+      dot.className = 'dot ' + state;
+      statusText.textContent = text;
+    }
+
+    async function captureAndSend() {
+      if (sending) return;
+      sending = true;
+      const serverUrl = serverUrlInput.value.replace(/\/+$/, '') || window.location.origin;
+      drawRotated();
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.6));
+      if (!blob) { setStatus('error', 'Blob failed'); sending = false; return; }
+      setStatus('sending', 'Sending...');
+      const formData = new FormData();
+      formData.append('file', blob, `frame_${Date.now()}.jpg`);
+      try {
+        const res = await fetch(`${serverUrl}/api/frames`, { method: 'POST', body: formData });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.status === 'stored')       { frameCount++; frameCountEl.textContent = frameCount; setStatus('ok', 'Stored'); }
+          else if (data.status === 'skipped') setStatus('ok', 'Skipped (dup)');
+          else                                setStatus('ok', 'OK');
+        } else {
+          setStatus('error', `HTTP ${res.status}`);
+        }
+      } catch { setStatus('error', 'Connection failed'); }
+      sending = false;
+    }
+
+    let feedSocket = null;
+    let feedReady  = false;
+    let feedBusy   = false;
+
+    function getWsUrl() {
+      const serverUrl = serverUrlInput.value.replace(/\/+$/, '') || window.location.origin;
+      return serverUrl.replace(/^http/, 'ws') + '/ws/feed';
+    }
+
+    function sendDisplayFrame() {
+      if (!feedReady || feedBusy) return;
+      feedBusy = true;
+      drawRotated();
+      canvas.toBlob(blob => {
+        if (blob && feedReady) { try { feedSocket.send(blob); } catch {} }
+        feedBusy = false;
+      }, 'image/jpeg', 0.3);
+    }
+
+    function connectFeedSocket() {
+      feedSocket = new WebSocket(getWsUrl());
+      feedSocket.binaryType = 'arraybuffer';
+      feedSocket.onopen  = () => { feedReady = true; feedIntervalId = setInterval(sendDisplayFrame, 100); };
+      feedSocket.onerror = () => {};
+      feedSocket.onclose = () => {
+        feedReady = false;
+        clearInterval(feedIntervalId);
+        if (capturing) setTimeout(connectFeedSocket, 1000);
+      };
+    }
+
+    function startCapture() {
+      localStorage.setItem('seensense_server', serverUrlInput.value);
+      capturing = true;
+      toggleBtn.textContent = 'Stop Capture';
+      toggleBtn.className   = 'stop';
+      setStatus('ok', 'Running');
+      connectFeedSocket();
+      captureAndSend();
+      clipIntervalId = setInterval(captureAndSend, 2000);
+    }
+
+    function stopCapture() {
+      capturing = false;
+      clearInterval(clipIntervalId);
+      clearInterval(feedIntervalId);
+      clipIntervalId = feedIntervalId = null;
+      feedReady = false;
+      if (feedSocket) { feedSocket.close(); feedSocket = null; }
+      toggleBtn.textContent = 'Start Capture';
+      toggleBtn.className   = 'start';
+      setStatus('idle', 'Stopped');
+    }
+
+    toggleBtn.addEventListener('click', () => {
+      if (capturing) stopCapture(); else startCapture();
+    });
+
+    initCamera().catch(() => setStatus('error', 'Camera denied'));
+
+
+    // ── Voice / wake-word ────────────────────────────────────────────────────
+
+    const voiceBtn     = document.getElementById('voiceBtn');
+    const voiceDot     = document.getElementById('voiceDot');
+    const voiceLabel   = document.getElementById('voiceLabel');
+    const transcriptEl = document.getElementById('transcriptText');
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const SILENCE_MS        = 1500;
+    // Accept common mishearings of "Hey SeenSense"
+    const WAKE_WORDS = ['hey seensense', 'seen sense', 'scene sense', 'sense sense', 'seensense'];
+
+    let voiceEnabled    = false;
+    let voicePhase      = 'off';
+    let wakeRecognizer  = null;
+    let queryRecognizer = null;
+    let silenceTimer    = null;
+
+    // ── Voice WebSocket (sends transcripts to backend → laptop) ─────────────
+    let voiceWs = null;
+
+    function getVoiceWsUrl() {
+      const serverUrl = serverUrlInput.value.replace(/\/+$/, '') || window.location.origin;
+      return serverUrl.replace(/^http/, 'ws') + '/ws/voice';
+    }
+
+    function connectVoiceWs() {
+      if (voiceWs && voiceWs.readyState <= WebSocket.OPEN) return;
+      voiceWs = new WebSocket(getVoiceWsUrl());
+      voiceWs.onerror = () => {};
+      voiceWs.onclose = () => {
+        voiceWs = null;
+        if (voiceEnabled) setTimeout(connectVoiceWs, 1000);
+      };
+    }
+
+    function sendVoiceEvent(obj) {
+      if (voiceWs && voiceWs.readyState === WebSocket.OPEN) {
+        voiceWs.send(JSON.stringify(obj));
+      }
+    }
+
+    function setVoicePhase(phase, label, transcript) {
+      voicePhase               = phase;
+      voiceDot.className       = 'voice-dot ' + phase;
+      voiceLabel.textContent   = label;
+      transcriptEl.textContent = transcript || '';
+    }
+
+    // ── Wake-word loop ───────────────────────────────────────────────────────
+
+    function startWakeWord() {
+      if (!SpeechRecognition || !voiceEnabled) return;
+      // Null out handlers BEFORE aborting so the onend doesn't re-schedule a restart
+      if (wakeRecognizer) {
+        wakeRecognizer.onend   = null;
+        wakeRecognizer.onerror = null;
+        try { wakeRecognizer.abort(); } catch {}
+        wakeRecognizer = null;
+      }
+      setVoicePhase('listening', 'Say "Hey SeenSense"...', '');
+
+      wakeRecognizer = new SpeechRecognition();
+      wakeRecognizer.continuous      = true;
+      wakeRecognizer.interimResults  = true;
+      wakeRecognizer.lang            = 'en-US';
+      wakeRecognizer.maxAlternatives = 1;
+
+      wakeRecognizer.onresult = (event) => {
+        let heard = '';
+        for (let i = 0; i < event.results.length; i++) {
+          heard += event.results[i][0].transcript.toLowerCase() + ' ';
+        }
+        if (WAKE_WORDS.some(w => heard.includes(w))) {
+          wakeRecognizer.abort();
+          startQueryMode();
+        }
+      };
+
+      // Browser killed the session (iOS time limit, etc.) — restart
+      wakeRecognizer.onend = () => {
+        if (voiceEnabled && voicePhase === 'listening') setTimeout(startWakeWord, 400);
+      };
+
+      wakeRecognizer.onerror = (e) => {
+        if (e.error === 'aborted') return; // intentional abort — onend handles cleanup
+        if (e.error === 'no-speech') return; // normal timeout — onend will restart
+        // audio-capture or other transient errors: retry after a short delay
+        console.warn('Wake recognizer error:', e.error);
+        if (voiceEnabled && voicePhase === 'listening') setTimeout(startWakeWord, 600);
+      };
+
+      wakeRecognizer.start();
+    }
+
+    // ── Query recording ──────────────────────────────────────────────────────
+
+    function startQueryMode() {
+      setVoicePhase('recording', 'Listening...', '');
+      if (navigator.vibrate) navigator.vibrate(100);
+
+      queryRecognizer = new SpeechRecognition();
+      queryRecognizer.continuous      = true;
+      queryRecognizer.interimResults  = true;
+      queryRecognizer.lang            = 'en-US';
+      queryRecognizer.maxAlternatives = 1;
+
+      let finalText  = '';
+      let interim    = '';
+      let dispatched = false;
+
+      function dispatch() {
+        if (dispatched) return;
+        dispatched = true;
+        clearTimeout(silenceTimer);
+        try { queryRecognizer.abort(); } catch {}
+        const question = (finalText + ' ' + interim).trim();
+        if (question) {
+          // Send final question via WebSocket — laptop handles response + audio
+          sendVoiceEvent({ type: 'question', text: question });
+          setVoicePhase('listening', 'Say "Hey SeenSense"...', '');
+        }
+        if (voiceEnabled) startWakeWord();
+      }
+
+      queryRecognizer.onresult = (event) => {
+        clearTimeout(silenceTimer);
+        finalText = '';
+        interim   = '';
+        for (let i = 0; i < event.results.length; i++) {
+          if (event.results[i].isFinal) finalText += event.results[i][0].transcript;
+          else                           interim   += event.results[i][0].transcript;
+        }
+        const combined = (finalText + interim).trim();
+        transcriptEl.textContent = combined;
+        // Stream live transcript to the laptop in real time
+        if (combined) sendVoiceEvent({ type: 'interim', text: combined });
+        // Commit after 1.5 s of silence
+        silenceTimer = setTimeout(dispatch, SILENCE_MS);
+      };
+
+      // Browser ended the session before our silence timer fired
+      queryRecognizer.onend   = () => dispatch();
+      queryRecognizer.onerror = (e) => { if (e.error !== 'aborted') dispatch(); };
+
+      queryRecognizer.start();
+    }
+
+    // ── Toggle voice on/off ──────────────────────────────────────────────────
+
+    function enableVoice() {
+      if (!SpeechRecognition) { alert('Speech recognition is not supported on this browser.'); return; }
+      voiceEnabled = true;
+      voiceBtn.textContent = 'Mic On';
+      voiceBtn.classList.add('active');
+      connectVoiceWs();
+      startWakeWord();
+    }
+
+    function disableVoice() {
+      voiceEnabled = false;
+      clearTimeout(silenceTimer);
+      if (wakeRecognizer)  { try { wakeRecognizer.abort();  } catch {} wakeRecognizer  = null; }
+      if (queryRecognizer) { try { queryRecognizer.abort(); } catch {} queryRecognizer = null; }
+      if (voiceWs) { voiceWs.onclose = null; voiceWs.close(); voiceWs = null; }
+      voiceBtn.textContent = 'Mic Off';
+      voiceBtn.classList.remove('active');
+      setVoicePhase('off', 'Voice off', '');
+    }
+
+    voiceBtn.addEventListener('click', () => {
+      if (voiceEnabled) disableVoice(); else enableVoice();
+    });
+  </script>
+
+</body>
+</html>

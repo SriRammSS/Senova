@@ -1,0 +1,774 @@
+% ============================================================
+%  SENOVA — Complete Technical Documentation
+%  Compile with: pdflatex → biber → pdflatex × 2
+%  Paste into Overleaf as-is.
+% ============================================================
+\documentclass[12pt, a4paper]{article}
+
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{hyperref}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{tikz}
+\usepackage{mdframed}
+\usepackage{microtype}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{float}
+
+% ── Colour palette ─────────────────────────────────────────
+\definecolor{senovagreen}{RGB}{40, 90, 50}
+\definecolor{codebg}{RGB}{245, 247, 245}
+\definecolor{codefg}{RGB}{30, 60, 35}
+\definecolor{keywordcolor}{RGB}{0, 100, 60}
+\definecolor{commentcolor}{RGB}{100, 130, 100}
+\definecolor{stringcolor}{RGB}{150, 60, 20}
+
+% ── Code listing style ──────────────────────────────────────
+\lstset{
+  backgroundcolor=\color{codebg},
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{keywordcolor}\bfseries,
+  commentstyle=\color{commentcolor}\itshape,
+  stringstyle=\color{stringcolor},
+  breaklines=true,
+  frame=single,
+  rulecolor=\color{senovagreen!40},
+  numbers=left,
+  numberstyle=\tiny\color{gray},
+  showstringspaces=false,
+  tabsize=4,
+}
+
+% ── Section colours ─────────────────────────────────────────
+\titleformat{\section}{\Large\bfseries\color{senovagreen}}{{\thesection}}{1em}{}
+\titleformat{\subsection}{\large\bfseries\color{senovagreen!80}}{{\thesubsection}}{1em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\color{senovagreen!60}}{{\thesubsubsection}}{1em}{}
+
+% ── Header / footer ─────────────────────────────────────────
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\textcolor{senovagreen}{\textbf{Senova}} — Technical Documentation}
+\fancyhead[R]{\thepage}
+\fancyfoot[C]{\textit{``When you forget, I will remember for us both.''}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% ── Highlight box ───────────────────────────────────────────
+\newmdenv[
+  linecolor=senovagreen,
+  linewidth=1pt,
+  backgroundcolor=senovagreen!5,
+  innertopmargin=8pt,
+  innerbottommargin=8pt,
+  innerleftmargin=12pt,
+  innerrightmargin=12pt,
+]{notebox}
+
+% ============================================================
+\begin{document}
+
+% ── Title page ──────────────────────────────────────────────
+\begin{titlepage}
+  \centering
+  \vspace*{3cm}
+  {\Huge\bfseries\color{senovagreen} Senova}\\[0.5em]
+  {\large\itshape AI-Powered Visual Memory Assistant}\\[2em]
+  \rule{\linewidth}{0.5pt}\\[1em]
+  {\large Complete Technical Documentation}\\[0.5em]
+  {\normalsize Architecture $\cdot$ Pipelines $\cdot$ Models $\cdot$ APIs $\cdot$ Q\&A}\\[1em]
+  \rule{\linewidth}{0.5pt}\\[3em]
+  {\normalsize Compiled from full implementation source}\\[0.5em]
+  {\normalsize \today}\\[5em]
+  \begin{notebox}
+    \centering
+    \textit{``When you forget, I will remember for us both.''}
+  \end{notebox}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ============================================================
+\section{Overview}
+% ============================================================
+
+Senova is a real-time, always-on, AI-powered visual memory assistant. It is designed primarily for users who experience memory challenges (e.g., dementia, cognitive impairment), but also for general productivity use. Worn as a wearable or placed as a desktop assistant, Senova passively watches the environment through a camera, indexes everything it sees into a searchable vector database, and answers natural language questions about what it has observed — in real time, with voice interaction.
+
+\subsection{Core Value Proposition}
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Passive observation:} No manual tagging or user action required. The camera runs continuously; Senova handles all indexing automatically.
+  \item \textbf{Multimodal retrieval:} Combines visual similarity (CLIP embeddings), object detection (YOLO), attribute matching (colour, shape, OCR text), and episodic summaries (Claude-generated semantic memory) to find the most relevant stored moment.
+  \item \textbf{Natural language answers:} Claude Vision reasons over real camera footage and returns a concise spoken answer with a cited image frame.
+  \item \textbf{Hands-free voice interaction:} Wake word (``Hey'') triggers listening; silence detection auto-sends the query.
+  \item \textbf{Streaming responses:} Answers appear token-by-token on screen; speech starts on the first sentence before the full answer is generated.
+\end{itemize}
+
+% ============================================================
+\section{Technology Stack}
+% ============================================================
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.4}
+\begin{tabularx}{\textwidth}{>{\bfseries}l l X}
+\toprule
+Layer & Technology & Role \\
+\midrule
+Frontend framework & React 18 + Vite 8 & UI rendering, component lifecycle \\
+Styling & Plain CSS (custom design system) & Pine-green/white palette, responsive layout \\
+Icons & react-icons (Feather set) & Mic, speaker, send, zoom icons \\
+Voice input & Web Speech API (\texttt{SpeechRecognition}) & Wake word detection, STT transcription \\
+Voice output & edge-tts (Python, AriaNeural) & Neural TTS audio streamed as MP3 \\
+Streaming & Fetch + ReadableStream (SSE) & Token-by-token Claude answer delivery \\
+Image lightbox & React Portal + CSS animation & Full-screen frame viewer \\
+\midrule
+Backend framework & FastAPI + uvicorn & Async HTTP, WebSocket, SSE \\
+Process manager & supervisord & Auto-restart on crash \\
+Language & Python 3.12 & All backend logic \\
+\midrule
+Visual embedding & CLIP ViT-B/32 (SentenceTransformers) & 512-dim image \& text embeddings \\
+Object detection & YOLOv8n (Ultralytics) & Real-time bounding box detection \\
+OCR & EasyOCR & Text visible on objects/packaging \\
+Perceptual hash & imagehash (DCT pHash) & Frame deduplication \\
+LLM / Vision & Anthropic Claude (\texttt{claude-sonnet-4-6}) & Visual reasoning, semantic summaries \\
+Text embedding & \texttt{all-MiniLM-L6-v2} (SentenceTransformers) & Semantic memory search \\
+\midrule
+Database & Supabase PostgreSQL + pgvector & Vector similarity search (cosine) \\
+Storage & Supabase Storage (S3-compatible) & JPEG frame image persistence \\
+\midrule
+Deduplication & pHash + CLIP cosine window & Two-stage frame novelty filter \\
+HTTP client & httpx (async) & Parallel frame image downloads \\
+\bottomrule
+\end{tabularx}
+\caption{Complete technology stack}
+\end{table}
+
+% ============================================================
+\section{System Architecture}
+% ============================================================
+
+\subsection{High-Level Component Diagram}
+
+\begin{verbatim}
++------------------+       JPEG frames (480x270)        +-------------------+
+|                  | ---------------------------------> |                   |
+|   Browser        |       SSE token stream             |   FastAPI Backend  |
+|   (React/Vite)   | <--------------------------------- |   (uvicorn)        |
+|                  |       WebSocket (voice, feed)      |                   |
++------------------+                                    +--------+----------+
+        |                                                        |
+        |  Web Speech API                              +---------+----------+
+        |  (SpeechRecognition)                        |                     |
+        |  edge-tts audio                             |  ML Layer           |
+        v                                             |  - CLIP ViT-B/32    |
+  [User's mic/speaker]                                |  - YOLOv8n          |
+                                                      |  - EasyOCR          |
+                                                      |  - imagehash pHash  |
+                                                      +----------+----------+
+                                                                 |
+                                                      +----------+----------+
+                                                      |   Supabase           |
+                                                      |   - PostgreSQL       |
+                                                      |   - pgvector         |
+                                                      |   - Storage (JPEG)   |
+                                                      +---------------------+
+                                                                 |
+                                                      +----------+----------+
+                                                      |   Anthropic API      |
+                                                      |   Claude Vision      |
+                                                      |   (Streaming)        |
+                                                      +---------------------+
+\end{verbatim}
+
+\subsection{Database Schema}
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{>{\ttfamily}l >{\ttfamily}l X}
+\toprule
+Table & Key columns & Purpose \\
+\midrule
+frames & id, timestamp, image\_url, embedding (vector 512) & One row per stored JPEG; embedding enables pgvector cosine search \\
+object\_tracks & id, label, bbox, embedding, attribute\_text, dominant\_colors, ocr\_text, observation\_count & One row per unique object across time \\
+object\_observations & id, track\_id, frame\_id, timestamp, bbox & Each time a tracked object appears in a frame \\
+semantic\_memories & id, started\_at, ended\_at, summary\_text, embedding (vector 384), object\_labels & Claude-generated episodic summaries of 6--12 frame windows \\
+\bottomrule
+\end{tabularx}
+\caption{Supabase database schema}
+\end{table}
+
+The \texttt{frames.embedding} column uses the \texttt{pgvector} extension (\texttt{vector(512)}) and has an IVFFlat index for approximate nearest-neighbour search. The \texttt{semantic\_memories.embedding} uses a 384-dimensional index (MiniLM-L6-v2).
+
+% ============================================================
+\section{Application Startup Sequence}
+% ============================================================
+
+When the backend process starts (via uvicorn or supervisord), the following initialisation occurs synchronously before the server accepts any requests:
+
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{Environment loading:} \texttt{python-dotenv} reads \texttt{.env} — Supabase URL, Supabase API key, Anthropic API key, and model overrides.
+  \item \textbf{CLIP model load:} \texttt{SentenceTransformer("clip-ViT-B-32")} loads from the HuggingFace cache (~350 MB). This takes 10--30 seconds on first run.
+  \item \textbf{YOLOv8n load:} Ultralytics loads \texttt{yolov8n.pt} (~6 MB) into memory.
+  \item \textbf{EasyOCR load:} EasyOCR initialises the English OCR model (~800 MB).
+  \item \textbf{Dedup warm-state:} The backend queries Supabase for the most recent 24 frame embeddings (\texttt{WINDOW\_SIZE = 24}) and loads them into the in-memory sliding-window dedup buffer. This means restarts do not start blind.
+  \item \textbf{FastAPI lifespan:} The async lifespan context completes; uvicorn begins accepting HTTP and WebSocket connections.
+  \item \textbf{Frontend:} Vite dev server (or static build) starts on port 5174/5175. The React app mounts, loads camera device list, initialises the voice WebSocket, and polls \texttt{/api/frames/live} for the remote feed.
+\end{enumerate}
+
+\begin{notebox}
+  \textbf{Total cold-start time:} approximately 30--60 seconds on a MacBook or t3.medium EC2 instance. Subsequent restarts are faster because model weights are cached on disk.
+\end{notebox}
+
+% ============================================================
+\section{Frame Ingestion Pipeline}
+% ============================================================
+
+This is the continuous background pipeline that runs every 500 ms while the camera is active.
+
+\subsection{Stage 1 — Client-Side Capture and Motion Detection (Frontend)}
+
+\begin{enumerate}[leftmargin=*]
+  \item The \texttt{<video>} element receives the camera stream via \texttt{getUserMedia}.
+  \item Every 500 ms, \texttt{uploadFrame()} is called.
+  \item A 32×32 greyscale thumbnail is computed from the current canvas frame.
+  \item \textbf{Motion score} is computed as mean absolute luma difference against the previous upload:
+  \[
+    \text{motion} = \frac{1}{32 \times 32} \sum_{i} \left| L_{\text{cur},i} - L_{\text{prev},i} \right| / 255
+  \]
+  where $L_i = 0.299\,R_i + 0.587\,G_i + 0.114\,B_i$ is the luma of pixel $i$.
+  \item If $\text{motion} < 0.005$ (0.5\%), the upload is \textbf{skipped entirely} — the scene is static. This saves 60--80\% of uploads during idle periods.
+  \item If $\text{motion} > 0.07$ (7\%), fast motion detected — the next upload is scheduled in 250 ms instead of 500 ms to capture the change.
+  \item The frame is downscaled to \textbf{480×270} and encoded as JPEG (quality 0.78) to minimise upload size (CLIP internally resizes to 224×224 anyway).
+  \item POST to \texttt{/api/frames} as multipart form data.
+\end{enumerate}
+
+\subsection{Stage 2 — Backend Pre-Filter: Perceptual Hash (pHash)}
+
+\begin{enumerate}[leftmargin=*]
+  \item The backend receives the JPEG bytes.
+  \item The live display frame (\texttt{\_latest\_display\_frame}) is updated immediately and all WebSocket viewers are notified via \texttt{asyncio.Condition}.
+  \item \textbf{pHash computation} (off event-loop via \texttt{asyncio.to\_thread}):
+    \begin{itemize}
+      \item Image is opened with Pillow and converted to RGB.
+      \item An 8×8 DCT-based perceptual hash (64 bits) is computed using \texttt{imagehash.phash()}.
+      \item Normalised Hamming distance against the previous pHash: $d = \text{Hamming}(h_1, h_2) / 64$.
+      \item If $d < 0.05$ (fewer than 4 of 64 bits differ), the frame is structurally identical — \textbf{rejected}.
+    \end{itemize}
+  \item pHash is semantically aware: it ignores JPEG compression noise that confuses raw pixel comparison.
+\end{enumerate}
+
+\subsection{Stage 3 — CLIP Embedding and History-Window Dedup}
+
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{CLIP image embedding} (off event-loop via \texttt{asyncio.to\_thread}):
+    \begin{itemize}
+      \item Image is decoded and converted to RGB PIL Image.
+      \item \texttt{model.encode(image)} produces a 512-dimensional L2-normalised float vector.
+      \item This embedding captures semantic content — not pixel structure.
+    \end{itemize}
+  \item \textbf{History-window dedup:} The embedding is compared (cosine similarity) against the last 24 stored embeddings. If the maximum similarity exceeds a configurable threshold (default 0.92), the frame is considered a near-duplicate and \textbf{rejected}. This catches cases where pHash misses (e.g. slight camera shake with new object).
+  \item If the frame passes both filters, it is marked for storage.
+\end{enumerate}
+
+\subsection{Stage 4 — Background Storage and Indexing}
+
+Storage is enqueued as an \texttt{asyncio.create\_task} so the HTTP response returns in $\sim$5 ms:
+
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{Upload to Supabase Storage:} JPEG bytes uploaded to \texttt{frame-images/frames/frame\_\{timestamp\}.jpg}. Returns a public HTTPS URL.
+  \item \textbf{Store frame record:} One row inserted into \texttt{frames} table: \texttt{image\_url}, \texttt{embedding} (512-dim pgvector), \texttt{timestamp}.
+  \item \textbf{Dedup window update:} The new embedding is appended to the in-memory sliding window (oldest evicted if size exceeds 24).
+  \item \textbf{Object indexing task} (separate \texttt{asyncio.create\_task}):
+    \begin{itemize}
+      \item YOLOv8n runs on the JPEG → bounding boxes + class labels + confidence scores.
+      \item For each detected object: crop the bounding box, run CLIP embed, extract dominant colours (K-means on HSV), compute shape descriptors (aspect ratio, area fraction, shape category), run EasyOCR for visible text, generate open-vocabulary labels via CLIP zero-shot classification, record context labels (other objects present in same frame).
+      \item \textbf{Track association:} Each new detection is matched against existing \texttt{object\_tracks} (from last 24 hours) using a weighted score: $0.65 \times \text{CLIP cosine} + 0.25 \times \text{IoU} + 0.10 \times \text{recency}$. If score $\geq 0.68$, the detection is associated with an existing track (observation count incremented). Otherwise a new track is created.
+      \item One row inserted into \texttt{object\_observations}; \texttt{object\_tracks} updated.
+    \end{itemize}
+  \item \textbf{Semantic memory task} (throttled to once per 20 seconds):
+    \begin{itemize}
+      \item If $\geq 6$ unsummarised frames exist since the last memory, Claude Vision generates an episodic text summary of up to 12 frames.
+      \item The summary is embedded using \texttt{all-MiniLM-L6-v2} into a 384-dim vector.
+      \item Stored in \texttt{semantic\_memories} with \texttt{started\_at}, \texttt{ended\_at}, \texttt{object\_labels}, \texttt{summary\_text}.
+    \end{itemize}
+\end{enumerate}
+
+% ============================================================
+\section{Query Pipeline — How Senova Answers a Question}
+% ============================================================
+
+When the user types or speaks a question, the following pipeline executes:
+
+\subsection{Stage 1 — Intent Classification (Local, Zero-Latency)}
+
+No Claude API call is made. A local keyword matcher classifies the question into one of three modes:
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{RECAP:} Triggered by hints like ``what happened'', ``summarise'', ``this morning'', ``over the last''. Routes to semantic memory search.
+  \item \textbf{VISUAL:} Default for any location, identity, or object query (``where'', ``find'', ``did I'', ``last seen'', ``what is on'', etc.). Routes to frame + object search.
+  \item \textbf{CHAT:} Pure social exchange (``hello'', ``thank you''). Handled without visual search.
+\end{itemize}
+
+Previous implementations called Claude for this classification, costing 200--500 ms per query. The local classifier eliminates this entirely.
+
+\subsection{Stage 2 — Conversation Context Ranking}
+
+The last 6 turns of the conversation are analysed:
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Referential resolution:} If the question uses pronouns (``it'', ``that'', ``the one''), the prior assistant anchor (best frame or memory) is surfaced.
+  \item \textbf{Mode promotion:} CHAT mode is promoted to VISUAL or RECAP if the prior context contained a visual anchor and the new question is referential.
+\end{itemize}
+
+\subsection{Stage 3 — Parallel Retrieval}
+
+Three searches run simultaneously via \texttt{asyncio.gather}:
+
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{Frame search:} CLIP text embed of the question → pgvector cosine similarity against \texttt{frames.embedding}. Returns top 5 frames.
+  \item \textbf{Object search:} CLIP text embed → cosine similarity against \texttt{object\_tracks.embedding}. Returns top 6 object tracks with full attribute metadata.
+  \item \textbf{Semantic memory search:} MiniLM-L6-v2 text embed → pgvector cosine against \texttt{semantic\_memories.embedding}. Returns top 5 memories. Falls back to Python cosine scan if RPC fails.
+\end{enumerate}
+
+Total retrieval time: typically 80--200 ms (Supabase round-trip).
+
+\subsection{Stage 4 — Attribute-Aware Multi-Signal Reranking}
+
+All frame and object results are merged into a unified candidate pool, then reranked using a weighted multi-signal score:
+
+\[
+  s_i = \text{sim}_i + w_{\text{obj}} \cdot \mathbb{1}[\text{tracked}] + w_{\text{label}} \cdot \mathbb{1}[\text{label match}] + w_{\text{sem}} \cdot \mathbb{1}[\text{semantic match}] + w_{\text{conf}} \cdot \frac{\min(n_i, 8)}{8} + w_{\text{attr}} \cdot a_i + 0.12 \cdot \max(0, t_i - 0.20) - w_{\text{div}} \cdot d_i
+\]
+
+Where:
+\begin{itemize}[leftmargin=*, noitemsep]
+  \item $\text{sim}_i$: CLIP cosine similarity score from pgvector
+  \item $\mathbb{1}[\text{tracked}]$: bonus if candidate has an object track (not just a frame hit)
+  \item $\mathbb{1}[\text{label match}]$: bonus if object label appears in the query tokens
+  \item $\mathbb{1}[\text{semantic match}]$: bonus if label appears in semantic memory object lists
+  \item $n_i$: observation count for this track (confidence proxy)
+  \item $a_i \in [0,1]$: attribute constraint match score (colour, size, packaging, OCR text tokens)
+  \item $t_i$: CLIP zero-shot similarity between the query and the object's \texttt{attribute\_text} string
+  \item $d_i$: diversity penalty for source over-representation
+\end{itemize}
+
+Weights $w$ are route-specific (e.g., \texttt{object\_location} route heavily weights object track bonus and attribute score; \texttt{recap} route heavily weights semantic memory).
+
+\subsection{Stage 5 — Claude Vision Reasoning (Streaming)}
+
+\begin{enumerate}[leftmargin=*]
+  \item Top 5 reranked candidates are taken.
+  \item \textbf{Parallel image download} (A3 optimisation): all candidate frame images are fetched simultaneously via \texttt{httpx.AsyncClient} + \texttt{asyncio.gather}. Previous: sequential loop. Saving: 200--800 ms for 3--5 images.
+  \item Each image is base64-encoded and assembled into a Claude multimodal message with interleaved time-context labels: \texttt{[\#N | 3:24 PM (about 5 minutes ago) | colors: blue, white | description: ...]}.
+  \item Claude is prompted with strict rules:
+    \begin{itemize}[noitemsep]
+      \item Speak in first person as continuous memory (``I saw...'', ``I noticed...'').
+      \item Never say ``clip'', ``image'', ``photo'', ``frame''.
+      \item Pick exactly one best observation; never describe multiple.
+      \item Include the exact clock time and precise location for object-location queries.
+      \item End response with exactly: \texttt{BEST\_MATCH: <N>} or \texttt{BEST\_MATCH: NONE}.
+    \end{itemize}
+  \item \textbf{Streaming:} Claude's response is consumed via \texttt{client.messages.stream()} token by token.
+  \item A \textbf{sentinel filter} intercepts the \texttt{BEST\_MATCH: N} token at the end without buffering the full response. It holds back the last $\text{len}(\texttt{"BEST\_MATCH:"}) - 1 = 10$ characters to detect the sentinel before it reaches the client.
+  \item Tokens are emitted as SSE \texttt{token} events immediately. The sentinel tail is parsed after streaming completes and sent in the \texttt{done} event.
+\end{enumerate}
+
+\subsection{Stage 6 — SSE Event Protocol}
+
+The client receives a stream of Server-Sent Events:
+
+\begin{lstlisting}[language=Python, caption=SSE event sequence]
+event: metadata
+data: {"mode":"VISUAL","query_route":"object_location","frames":[...],"object_hits":[...],"semantic_hits":[...]}
+
+event: token
+data: {"text":"I saw "}
+
+event: token
+data: {"text":"your watch at 3:24 PM"}
+
+event: token
+data: {"text":" on the kitchen counter."}
+
+event: done
+data: {"best_frame":{"image_url":"https://...","timestamp":"..."},"answer":"I saw your watch at 3:24 PM on the kitchen counter."}
+\end{lstlisting}
+
+The \textbf{metadata} event arrives first (after retrieval, before Claude starts), so frame thumbnails appear in the UI while Claude is still generating text.
+
+% ============================================================
+\section{Image Citation System}
+% ============================================================
+
+This is one of Senova's most distinctive features. Here is the complete technical flow:
+
+\subsection{How a Frame Gets Cited}
+
+\begin{enumerate}[leftmargin=*]
+  \item During the query pipeline (Stage 5), Claude is instructed to append \texttt{BEST\_MATCH: N} at the end of its response, where $N$ is the 1-indexed position of the most relevant frame among those shown to it.
+  \item The backend's \textbf{sentinel filter} accumulates the last 11 characters of the token stream. When ``\texttt{BEST\_MATCH:}'' is detected, the filter stops emitting those characters to the frontend and captures the tail.
+  \item After streaming completes, the tail is parsed:
+    \begin{lstlisting}[language=Python, caption=Sentinel parsing]
+if "BEST_MATCH:" in sentinel_tail:
+    token_part = sentinel_tail.split("BEST_MATCH:", 1)[1].strip().upper()
+    if token_part != "NONE":
+        idx = int(token_part.split()[0]) - 1  # 1-indexed to 0-indexed
+        best_match_idx = max(0, min(idx, len(loaded_frames) - 1))
+    \end{lstlisting}
+  \item The \texttt{done} SSE event includes \texttt{best\_frame: \{image\_url, timestamp\}}.
+  \item The frontend receives the \texttt{done} event and updates the streaming message bubble with the frame's \texttt{image\_url} and \texttt{timestamp}.
+\end{enumerate}
+
+\subsection{Frontend Frame Thumbnail Component}
+
+\begin{itemize}[leftmargin=*]
+  \item A \texttt{<FrameThumbnail>} React component renders the cited image inside the chat bubble (max-height 160 px, rounded corners, hover zoom).
+  \item \textbf{Click interaction:} Clicking the thumbnail triggers a \texttt{React.createPortal} to render a full-screen lightbox directly on \texttt{document.body} — bypassing all CSS \texttt{overflow: hidden} constraints that would clip it inside the chat panel.
+  \item The lightbox features: dark blurred backdrop (\texttt{backdrop-filter: blur(6px)}), animated scale-in (\texttt{cubic-bezier(0.34, 1.56, 0.64, 1)}), caption with human-readable time (``Captured 5 minutes ago''), close button, and Escape key handler.
+  \item The caption timestamp is formatted as: \texttt{``\{HH:MM AM/PM\} (about N minutes ago)''} computed from the frame's stored UTC timestamp.
+\end{itemize}
+
+\subsection{Why BEST\_MATCH Instead of Direct Frame Selection}
+
+Claude is shown multiple frames simultaneously (up to 5) because the highest CLIP-similarity frame is not always the most visually informative. Claude can select frame \#3 even if frame \#1 had the highest cosine score — leveraging visual reasoning to pick the frame where the object is clearest, most centred, or most recently seen.
+
+% ============================================================
+\section{Voice Interaction Pipeline}
+% ============================================================
+
+\subsection{Wake Word Detection}
+
+\begin{enumerate}[leftmargin=*]
+  \item On camera activation, a mic button appears. The user taps it once — this satisfies the browser's mandatory user-gesture requirement for \texttt{SpeechRecognition.start()}.
+  \item A \textbf{continuous} \texttt{SpeechRecognition} session starts with \texttt{lang: 'en-US'}, \texttt{interimResults: true}.
+  \item Every interim result is tested against the wake regex: \texttt{/\^{}hey\textbackslash{}s*(.*)/i}.
+  \item On match: \texttt{awake = true}, everything after ``hey'' is captured as the query start.
+  \item A \textbf{silence timer} (1.8 seconds of no new results) fires \texttt{rec.stop()}, which triggers \texttt{onend}.
+  \item \texttt{onend} reads \texttt{queryRef.current} (which is updated on \textit{every} interim result, not just finals — fixing the ``text appears but vanishes'' bug) and dispatches it as a query.
+  \item The session restarts itself from \texttt{onend} without a new user gesture (browsers permit this after the initial gesture).
+\end{enumerate}
+
+\subsection{Speech-to-Text Reliability Fixes}
+
+A key bug fixed in the current implementation: the browser fires \texttt{rec.stop()} (via the silence timer) before it emits a \texttt{isFinal: true} result. The old code only saved to \texttt{queryRef} on final results, so \texttt{onend} always read an empty ref and discarded the spoken text. The fix: save to \texttt{queryRef} on \textit{every} interim result.
+
+\subsection{Text-to-Speech Pipeline (Sentence-Pipelined)}
+
+\begin{enumerate}[leftmargin=*]
+  \item As Claude tokens stream in, a \textbf{TTS accumulator} appends each token to a buffer.
+  \item When a sentence boundary is detected (\texttt{/([.!?])\textbackslash{}s+|([.!?])\$/}) and the sentence is $\geq 15$ characters, the sentence is immediately dispatched to a TTS queue.
+  \item The queue calls \texttt{POST /api/tts} with the sentence text.
+  \item The backend calls \texttt{edge\_tts.Communicate(text, voice="en-US-AriaNeural", rate="+5\%").stream()} and streams MP3 audio chunks back via FastAPI \texttt{StreamingResponse}.
+  \item The frontend receives the audio blob, creates an object URL, assigns it to the global \texttt{Audio()} element, and plays it.
+  \item On \texttt{ended}, the next sentence in the queue is played automatically (\texttt{\_playNextQueued}).
+  \item A generation counter (\texttt{\_ttsGeneration}) is incremented on every new query. Any in-flight TTS request that sees its generation no longer matches the current generation discards itself — ensuring the speaker-off toggle works instantly and old responses don't bleed into new ones.
+  \item \textbf{Result:} The user hears Senova's voice start speaking the first sentence while Claude is still generating the second. Perceived latency is reduced by 2--4 seconds.
+\end{enumerate}
+
+% ============================================================
+\section{Deduplication Strategy (Two-Stage)}
+% ============================================================
+
+Storing every camera frame is wasteful and degrades retrieval quality by flooding the database with near-identical images. Senova uses two complementary filters:
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.4}
+\begin{tabularx}{\textwidth}{>{\bfseries}l l l X}
+\toprule
+Stage & Method & Threshold & What it catches \\
+\midrule
+Client-side & Luma diff (32×32) & $< 0.5\%$ & Completely static scene — skips the upload entirely \\
+Backend 1 & pHash (64-bit DCT) & Hamming $< 5\%$ & Structurally identical frames despite JPEG re-encode variation \\
+Backend 2 & CLIP cosine (512-dim) & $> 0.92$ & Semantically similar frames (same scene, slight pan/zoom) \\
+\bottomrule
+\end{tabularx}
+\caption{Two-stage frame deduplication pipeline}
+\end{table}
+
+\textbf{Why pHash over raw pixel diff (the old approach):} A raw 8×8 grayscale pixel hash is sensitive to JPEG compression artefacts and minor lighting changes. pHash applies a DCT (Discrete Cosine Transform) and compares the sign pattern of low-frequency components — capturing structural/semantic similarity rather than pixel-level identity. This means a frame where the user moved slightly but the scene is the same gets correctly rejected, while a frame with a new object appearing (even stationary) correctly passes.
+
+% ============================================================
+\section{Performance Optimisations}
+% ============================================================
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.4}
+\begin{tabularx}{\textwidth}{>{\bfseries}l X l}
+\toprule
+Optimisation & What changed & Saving \\
+\midrule
+A1: CLIP off event-loop & \texttt{asyncio.to\_thread(embed\_image)} — CLIP inference no longer blocks the FastAPI event loop & 50--150 ms unblocked \\
+A2: Background storage & \texttt{upload\_frame + store\_frame\_record} run in a background task; \texttt{/api/frames} returns in $\sim$5 ms & 200--400 ms per frame \\
+A3: Parallel image fetch & \texttt{asyncio.gather(*[http.get(url) for url in frames])} instead of sequential loop & 200--800 ms per query \\
+B1: SSE streaming & \texttt{/api/ask} returns \texttt{StreamingResponse}; tokens arrive progressively & First word in 300--500 ms \\
+B2: Sentence TTS & TTS fires per sentence boundary during streaming & Voice starts 2--4 s earlier \\
+B3: Local intent classifier & No Claude API call for intent; pure keyword match & 200--500 ms per query \\
+C1: JS motion detection & Client skips upload if scene $< 0.5\%$ changed & 60--80\% fewer uploads \\
+C2: pHash dedup & DCT-based structural hash vs old raw pixel diff & More accurate dedup \\
+C3: CLIP text LRU cache & \texttt{@lru\_cache(maxsize=512)} on \texttt{embed\_text} & 0 ms for repeated queries \\
+\bottomrule
+\end{tabularx}
+\caption{Performance optimisations and their impact}
+\end{table}
+
+% ============================================================
+\section{Object Tracking System}
+% ============================================================
+
+\subsection{Track Association Algorithm}
+
+When YOLOv8n detects an object in a new frame, the system must decide whether it is the same object seen before (existing track) or a new object (new track). The association score is:
+
+\[
+  \text{score}(d, t) = 0.65 \cdot \cos(\mathbf{e}_d, \mathbf{e}_t) + 0.25 \cdot \text{IoU}(B_d, B_t) + 0.10 \cdot r(t)
+\]
+
+Where:
+\begin{itemize}[leftmargin=*, noitemsep]
+  \item $\mathbf{e}_d, \mathbf{e}_t$: CLIP embeddings of the cropped detection and the stored track
+  \item $B_d, B_t$: bounding boxes (normalised coordinates)
+  \item $\text{IoU}(B_d, B_t) = \frac{|B_d \cap B_t|}{|B_d \cup B_t|}$ — Intersection over Union
+  \item $r(t)$: recency score (1.0 if seen in last hour, decaying exponentially over 24 hours)
+\end{itemize}
+
+If $\text{score} \geq 0.68$, the detection is associated with the existing track. Otherwise a new track is created. Tracks unseen for $>24$ hours are marked stale.
+
+\subsection{Per-Object Attribute Extraction}
+
+For each detected object crop:
+
+\begin{enumerate}[leftmargin=*, noitemsep]
+  \item \textbf{Dominant colours:} K-means clustering on HSV values of the crop pixels. Cluster centres are mapped to CSS named colours using nearest-neighbour in HSV space. Top 5 colours stored.
+  \item \textbf{Shape descriptors:} Aspect ratio ($w/h$), area fraction (bbox area / frame area), shape category (square, rectangular, circular, etc.).
+  \item \textbf{OCR text:} EasyOCR scans the crop for visible text (e.g. product labels, book titles, medication names). Stored in \texttt{ocr\_text}.
+  \item \textbf{Open-vocabulary labels:} Zero-shot CLIP classification against a vocabulary of general descriptors (``personal item'', ``electronic device'', ``food item'', ``clothing'', etc.).
+  \item \textbf{Context labels:} Other YOLO labels detected in the same frame (e.g. ``laptop near keyboard'').
+  \item \textbf{Attribute text:} All of the above are synthesised into a single natural-language string: \texttt{``blue black gray large dog near person''} — used for CLIP open-vocabulary matching during reranking.
+\end{enumerate}
+
+% ============================================================
+\section{Semantic Memory System}
+% ============================================================
+
+\subsection{Generation Trigger}
+
+Every time a new frame is stored, a background task checks:
+\begin{itemize}[leftmargin=*, noitemsep]
+  \item Has it been $\geq 20$ seconds since the last attempt? (cooldown)
+  \item Are there $\geq 6$ frames that have not been included in a semantic memory yet? (minimum window)
+\end{itemize}
+
+If both conditions are true, up to 12 unsummarised frames are selected as the window.
+
+\subsection{Summary Generation}
+
+\begin{enumerate}[leftmargin=*]
+  \item 4 representative frames are downloaded from Supabase Storage (parallel httpx).
+  \item Object observations for all frames in the window are fetched (labels, timestamps, positions).
+  \item Claude Vision receives the representative images + object context and generates a natural language episodic summary: \textit{``Around 2:32 PM, the user appeared to be at a desk with a MacBook laptop open, a Razer keyboard, a pack of Extra gum, and a hardcover book...''}
+  \item The summary text is embedded using \texttt{all-MiniLM-L6-v2} (384-dim).
+  \item A row is inserted into \texttt{semantic\_memories} with the summary, embedding, \texttt{started\_at}, \texttt{ended\_at}, \texttt{object\_labels}, and \texttt{frame\_count}.
+\end{enumerate}
+
+\subsection{Search and Use}
+
+At query time, the user's question is embedded with the same MiniLM-L6-v2 model and compared against stored memory embeddings via pgvector cosine similarity. For RECAP queries, the top memories are passed directly to Claude for synthesis. For VISUAL queries, memories contribute bonus score to object candidates whose labels appear in the memory's \texttt{object\_labels} list.
+
+% ============================================================
+\section{Comparison to Related Systems}
+% ============================================================
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.4}
+\begin{tabularx}{\textwidth}{>{\bfseries}l X X}
+\toprule
+Capability & Senova & Typical RAG / naive approach \\
+\midrule
+Retrieval signal & CLIP cosine + object track + attribute match + semantic memory + observation count + source diversity & CLIP cosine only \\
+Dedup & Client motion + pHash + CLIP window (3-stage) & Single cosine threshold \\
+Object identity & Colour, shape, OCR text, open-vocab labels, context & Label string only \\
+Long-term memory & Claude-generated episodic summaries (semantic memory) & None \\
+Intent classification & Local keyword rules, zero API calls & Claude API call per query \\
+Response streaming & SSE token stream + sentence-pipelined TTS & Full response, then TTS \\
+Image citation & Claude-selected BEST\_MATCH with portal lightbox & None or random frame \\
+Object tracking & IoU + CLIP cosine + recency weighted association & None \\
+\bottomrule
+\end{tabularx}
+\caption{Senova vs. naive implementation}
+\end{table}
+
+% ============================================================
+\section{API Reference}
+% ============================================================
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.4}
+\begin{tabularx}{\textwidth}{>{\ttfamily}l l X}
+\toprule
+Endpoint & Method & Description \\
+\midrule
+/api/health & GET & Returns \texttt{\{"status":"ok","service":"senova"\}} \\
+/api/frames & POST & Ingest a camera frame (multipart JPEG). Returns \texttt{queued} or \texttt{skipped}. \\
+/api/frames/live & GET & Returns the latest JPEG frame (no-store cache header). \\
+/api/frames/display & POST & Update live display only (no CLIP/YOLO processing). \\
+/api/ask & POST & SSE streaming RAG endpoint. Returns metadata → tokens → done events. \\
+/api/tts & POST & Text-to-speech. Returns streaming MP3 (edge-tts AriaNeural). \\
+/api/search & POST & Direct CLIP frame similarity search. \\
+/api/object-search & POST & Direct object track similarity search. \\
+/api/semantic-search & POST & Direct semantic memory similarity search. \\
+/api/semantic-memory/refresh & POST & Force semantic memory generation. \\
+/api/reset & DELETE & Wipe all frames, tracks, memories, and reset dedup state. \\
+/api/debug & GET & Database statistics (frame count, object counts, embedding preview). \\
+/ws/voice & WebSocket & Bidirectional voice relay (phone $\leftrightarrow$ laptop). \\
+/ws/feed & WebSocket & Phone sends binary JPEG frames for live display. \\
+/ws/view & WebSocket & Frontend receives live JPEG frames (push, always latest). \\
+/capture & GET & Serves the mobile capture page HTML. \\
+\bottomrule
+\end{tabularx}
+\caption{Complete API reference}
+\end{table}
+
+% ============================================================
+\section{Technical Q\&A}
+% ============================================================
+
+The following covers questions likely to be asked by judges, interviewers, or technical reviewers.
+
+\subsection*{Q1: How does Senova know which frame to cite when answering a question?}
+
+Claude is shown up to 5 frames simultaneously as base64-encoded images, each labelled \texttt{[\#N | time]}. It is instructed to append \texttt{BEST\_MATCH: N} at the end of its response, where N is the frame it found most relevant. A sentinel filter strips this token from the stream before it reaches the user. The \texttt{done} SSE event delivers the parsed frame URL and timestamp, which renders as a clickable thumbnail in the chat.
+
+\subsection*{Q2: Why not just store every frame and search them all?}
+
+Storing every frame would: (1) fill storage in minutes, (2) flood the vector database with near-identical embeddings that degrade retrieval quality by creating dense clusters around static scenes, and (3) slow down pgvector similarity search. The three-stage dedup (motion score + pHash + CLIP window) ensures only semantically novel frames are stored.
+
+\subsection*{Q3: How is CLIP used for both images and text queries?}
+
+CLIP (Contrastive Language-Image Pretraining) is trained to project images and text into the same 512-dimensional embedding space. A text query like ``red water bottle'' and a photo containing a red water bottle will have high cosine similarity in this shared space. This enables text-to-image retrieval without any manual labelling.
+
+\subsection*{Q4: What happens when an object is held still? Will it get stored?}
+
+The client-side motion filter (32×32 luma diff) would skip a perfectly static scene. However, the first time the object appears, the scene \textit{is} different from the previous frame, so motion is detected and the frame is uploaded. The pHash filter then checks structural similarity: a new object in an otherwise similar scene produces enough DCT coefficient change to pass. The CLIP window dedup provides a final semantic check. The combination means a newly introduced stationary object will be captured within 500 ms to 1 second.
+
+\subsection*{Q5: How does the wake word work without a server-side component?}
+
+The \texttt{SpeechRecognition} API is entirely browser-native (Chrome / Safari). Senova uses it in continuous mode with interim results. The wake regex \texttt{/\^{}hey\textbackslash{}s*(.*)/i} is tested against each interim transcript. This requires zero server round-trips. The session restarts itself from its own \texttt{onend} callback after the initial user gesture, meaning the user only has to tap once per camera session.
+
+\subsection*{Q6: How does the reranker handle a query like ``red canned soda''?}
+
+\begin{enumerate}[leftmargin=*, noitemsep]
+  \item \texttt{parse\_query\_attributes} extracts structured constraints: \{noun: ``soda'', colour: ``red'', packaging: ``can''\}.
+  \item For each candidate object track, \texttt{attribute\_match\_score} checks: does \texttt{dominant\_colors} contain ``red''? Does \texttt{ocr\_text} or \texttt{open\_vocab\_labels} suggest a can/drink?
+  \item A CLIP zero-shot similarity is computed between the query and the stored \texttt{attribute\_text} string (e.g. ``red silver small cylindrical can near refrigerator'').
+  \item These attribute scores modify the rerank score, promoting frames that contain objects matching the colour and packaging constraints even if the CLIP cosine similarity is moderate.
+\end{enumerate}
+
+\subsection*{Q7: How is conversation context maintained across multiple turns?}
+
+Each HTTP request from the frontend sends the last 6 turns as \texttt{recent\_turns} and an \texttt{active\_anchor} pointing to the best frame or memory from the previous assistant turn. The backend's \texttt{rank\_conversation\_context} function analyses these for referential expressions (``it'', ``that'', ``the one'') and builds a context summary passed verbatim to Claude's system prompt.
+
+\subsection*{Q8: Why is streaming important for this use case?}
+
+For a memory assistant used by people with cognitive impairment, low perceived latency is critical. Waiting 5--8 seconds for a response before hearing anything is disorienting. Streaming allows the first words to appear 300--500 ms after the query is sent, and the first spoken sentence to begin playing within the first second of generation. This makes the interaction feel natural rather than transactional.
+
+\subsection*{Q9: What is the difference between frame search and semantic memory search?}
+
+Frame search operates on individual stored JPEG frames — it finds the specific moment when something was seen. Semantic memory search operates on Claude-generated episodic summaries that describe 6--12 frame windows — it finds periods of activity (``around 2:30 PM you were at your desk with your keyboard and gum''). Frame search answers ``where is X?''; semantic memory answers ``what was I doing this morning?''
+
+\subsection*{Q10: How does the system prevent one user's data mixing with another's?}
+
+\textbf{Currently, Senova is single-user.} All database tables are flat with no \texttt{user\_id} column, and in-memory state (pHash, dedup window) is global. For multi-user deployment, the required changes are: (1) add \texttt{user\_id} to all tables, (2) enable Supabase Row Level Security so users can only access their own rows, (3) scope all in-memory state to per-user dictionaries keyed by authenticated user ID, (4) add Supabase Auth JWT verification to all API endpoints.
+
+\subsection*{Q11: How accurate is YOLOv8n object detection?}
+
+YOLOv8n (``nano'') is the smallest model in the YOLOv8 family — optimised for speed over accuracy. It detects 80 COCO classes (person, chair, laptop, bottle, etc.) with mAP@50 of $\sim$37 on the COCO val set. For common household objects it performs well. For rare or highly specific objects (branded products, medications), it may label them generically (e.g. ``bottle'' for a supplement jar). The attribute pipeline (EasyOCR + colour + open-vocab CLIP) compensates by adding specificity on top of the generic label.
+
+\subsection*{Q12: What makes this different from Meta's Orion, Google Glass, or Rewind.ai?}
+
+\begin{itemize}[leftmargin=*, noitemsep]
+  \item \textbf{Meta Orion / Google Glass:} Hardware-dependent, proprietary, not publicly available.
+  \item \textbf{Rewind.ai:} Screen recorder (captures Mac screen, not real-world camera). Runs locally, not real-time visual memory.
+  \item \textbf{Senova:} Camera-based, real-world environment, runs on any device with a browser and camera, open architecture on top of Supabase and Anthropic Claude. Purpose-built for accessibility (dementia use case). Fully hackable and deployable on commodity cloud hardware.
+\end{itemize}
+
+\subsection*{Q13: How is edge-tts different from the browser's built-in \texttt{speechSynthesis}?}
+
+The browser's \texttt{speechSynthesis} API uses the OS voice engine — on macOS/iOS this is decent, but on Windows/Android it is robotic. \texttt{edge-tts} calls Microsoft's Azure Neural TTS (AriaNeural voice) which produces natural, human-like prosody. The downside is a network round-trip to the backend + Azure. Senova mitigates this by pipelining TTS per sentence — by the time the second sentence is ready, the first is already playing.
+
+\subsection*{Q14: What are the compute and memory requirements to run Senova?}
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{0.8\textwidth}{>{\bfseries}l l l}
+\toprule
+Component & RAM & Notes \\
+\midrule
+CLIP ViT-B/32 & $\sim$350 MB & CPU inference, $\sim$50--150 ms/frame \\
+YOLOv8n & $\sim$100 MB & CPU inference, $\sim$20--50 ms/frame \\
+EasyOCR & $\sim$800 MB & CPU inference, $\sim$200--500 ms/crop \\
+FastAPI + Python runtime & $\sim$200 MB & \\
+\midrule
+\textbf{Total} & $\sim$1.5 GB minimum & 2 GB recommended for headroom \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+For cloud deployment: AWS EC2 \texttt{t3.medium} (4 GB RAM) or Fly.io 4 GB shared-CPU machine is the minimum comfortable configuration.
+
+% ============================================================
+\section{Known Limitations and Future Work}
+% ============================================================
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Single-user only:} No authentication or data isolation. Multi-user requires Supabase Auth + RLS + per-user in-memory state.
+  \item \textbf{YOLOv8n accuracy ceiling:} The nano model misses small or uncommon objects. Upgrading to YOLOv8s or YOLOv8m would improve recall at higher compute cost.
+  \item \textbf{CLIP ViT-B/32 precision:} Upgrading to ViT-L/14 (768-dim) would improve text-to-image alignment at $\sim$4$\times$ RAM cost.
+  \item \textbf{Cold start latency:} First request after process restart takes 30--60 seconds (model loading). Mitigated by process persistence (supervisord) and dedup warm-state.
+  \item \textbf{Wake word precision:} ``Hey'' is a common word — false activations are possible in conversational settings. A more distinctive wake phrase (e.g. ``Hey Senova'') reduces false positives at the cost of recall.
+  \item \textbf{No temporal ordering in retrieval:} pgvector cosine search is purely similarity-based, not recency-weighted by default. Recency is only applied in the reranker, not the initial retrieval stage.
+  \item \textbf{Supabase free-tier rate limits:} pgvector RPC calls and Storage uploads share the free quota. High-frequency usage requires a paid Supabase plan.
+\end{itemize}
+
+% ============================================================
+\appendix
+\section{Environment Variables Reference}
+% ============================================================
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{>{\ttfamily}l >{\ttfamily}l X}
+\toprule
+Variable & Default & Purpose \\
+\midrule
+ANTHROPIC\_API\_KEY & (required) & Anthropic API key for Claude \\
+ANTHROPIC\_MODEL & claude-sonnet-4-6 & Claude model version override \\
+SUPABASE\_URL & (required) & Supabase project REST URL \\
+SUPABASE\_KEY & (required) & Supabase service role key \\
+OBJECT\_TRACK\_LOOKBACK\_HOURS & 24 & How far back to search for existing tracks \\
+OBJECT\_TRACK\_ASSOC\_THRESHOLD & 0.68 & Min score to associate detection with track \\
+SEMANTIC\_MEMORY\_MIN\_FRAMES & 6 & Frames needed before memory generation \\
+SEMANTIC\_MEMORY\_MAX\_FRAMES & 12 & Max frames per memory window \\
+SEMANTIC\_MEMORY\_MATCH\_THRESHOLD & 0.18 & Min cosine score for memory retrieval \\
+\bottomrule
+\end{tabularx}
+\caption{Backend environment variable reference}
+\end{table}
+
+% ============================================================
+\end{document}
