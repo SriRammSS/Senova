@@ -1,128 +1,98 @@
-# SeenSense
+# Senova
 
-🏆 **1st Place Overall - Claude Builders AI Hackathon, partnered with Anthropic**
+**A real-time AI memory assistant for people with Alzheimer's and dementia.**
 
-[Demo Video](https://www.youtube.com/watch?v=kRd-LZNujkc) &nbsp;|&nbsp; [Devpost](https://devpost.com/software/claudio-yac20h)
-
----
-
-What if you could just ask where you left something and actually get an answer.
-
-SeenSense is a real-time visual memory assistant that runs on a phone camera or laptop webcam and builds a searchable memory of a user's environment. It answers natural language questions about their surroundings, past and present, with photographic evidence, in plain English, through voice.
+Senova watches your environment through a live camera and remembers where things are — so when you forget, you can just ask.
 
 ---
 
-## The Problem
+## What it does
 
-1 in 9 people over 65 have Alzheimer's disease, and misplacing objects is the most commonly reported early symptom among patients and caregivers. Existing tools are too complex, too expensive, or simply do not address the core question people with memory conditions ask dozens of times a day: "Where did I put that?"
+Point a phone or laptop camera at your environment. Senova runs quietly in the background, detecting objects, reading labels, and building a searchable memory of everything it sees.
 
-SeenSense is built around a simple goal: something straightforward enough to use hands-free, powerful enough to actually help, and affordable enough to run on hardware people already own.
+When you forget where something is, ask in plain English:
+
+> *"Where did I leave my water bottle?"*
+> *"Have you seen my keys?"*
+> *"Where is my medicine?"*
+
+Senova answers naturally: *"Right now I can see your orange water bottle on the desk next to your laptop."*
+
+No keywords. No forms. No searching. Just ask.
 
 ---
 
-## Features
+## How it works
 
-### Natural Language Object Search
+### Capture pipeline (always-on)
 
-Ask "Hey SeenSense, where are my keys?" and SeenSense responds with the last remembered location and matching frame. Queries are embedded with CLIP's text encoder, matched against stored image embeddings via cosine similarity, and the top matching frames are sent to Claude for natural-language reasoning.
+Every few seconds, a frame from the camera is processed through a multi-stage vision pipeline running entirely on-device (Apple Silicon MPS):
 
-### Always-On Capture
+- **Florence-2** (Microsoft) — object detection, dense region captioning, and full-frame OCR
+- **YOLOv8** — complementary detection for food, clothing, and everyday items Florence misses
+- **EasyOCR** — per-crop text extraction to read brand names and product labels
+- **CLIP** — visual embeddings (512-dim) per detected object crop, stored in Supabase with pgvector
+- **all-MiniLM-L6-v2** — semantic text embeddings (384-dim) of each object's attribute description, stored in the existing metadata column — no extra schema needed
 
-A phone camera continuously monitors the environment, sending frames to the backend every 2 seconds. Frames are embedded locally using CLIP and deduplicated against recent frames before being stored, so the database stays clean without losing meaningful scene changes.
+Detected objects are tracked across frames. Each track accumulates observations, colour votes, OCR text, and a blended visual embedding over time.
 
-### Voice-First Interface
+### Query pipeline (on-demand)
 
-SeenSense runs as a transparent overlay on a live video feed with voice input and voice output. Users never need to look down at a keyboard.
+When a question arrives, three search passes run in parallel:
+
+1. **CLIP image ANN search** — finds visually similar object tracks via pgvector cosine similarity
+2. **Semantic text search** — matches the meaning of the query against stored attribute descriptions using MiniLM embeddings
+3. **Keyword search** — exact token match against OCR text and attribute text (catches brand names like "BaByliss", "Timberland", "Bueno" that CLIP can't bridge visually)
+
+Results are merged and re-ranked by recency and observation count. The most recently seen track always wins among close scores.
+
+The top results — plus the **live current camera frame** — are sent to Claude (Anthropic), which generates a plain-English spoken answer grounded in what the camera sees right now.
 
 ---
 
 ## Architecture
 
 ```
-+-------------------------------+
-|        Phone Camera           |
-|  Frame every 2s via HTTP POST |
-+---------------+---------------+
-                |
-+---------------v---------------+
-|       FastAPI Backend         |
-|                               |
-|  CLIP embed (clip-ViT-B-32)   |
-|  Perceptual deduplication     |
-|  Supabase + pgvector storage  |
-+---------------+---------------+
-                |  (query time only)
-+---------------v---------------+
-|       Claude Vision           |
-|  Top-k frame retrieval        |
-|  Natural language answer      |
-+-------------------------------+
-                |
-+---------------v---------------+
-|     React Frontend            |
-|  Live video overlay           |
-|  Web Speech API (voice I/O)   |
-+-------------------------------+
-```
-
-### Capture Pipeline (always-on)
-
-The phone camera sends a frame every 2 seconds via HTTP POST to the FastAPI backend. Each frame is embedded locally using CLIP (`clip-ViT-B-32`) into a 512-dimensional vector, deduplicated against recent frames, and stored in Supabase with pgvector. No external API is called at capture time, keeping it fast and cheap.
-
-### Query Pipeline (on-demand)
-
-When the user asks a question, it is embedded with CLIP's text encoder and matched against stored image embeddings via cosine similarity over a rolling memory window. The top matching frames are sent to Claude Vision, which synthesizes a natural language answer in plain English.
-
-### Frontend
-
-The React frontend renders a live video overlay and uses the Web Speech API for both voice input and output, so the entire interaction is hands-free.
-
----
-
-## Repo Structure
-
-```
-SeenSense/
-├── frontend/          # React + Vite app with live video overlay and voice I/O
-├── backend/           # FastAPI server, CLIP embedding, deduplication, Supabase integration
-└── README.md
+Phone / Laptop Camera
+        │
+        ▼
+  FastAPI Backend  (port 8000)
+  ├── Florence-2 + YOLO  →  object detection
+  ├── EasyOCR            →  label / brand reading
+  ├── CLIP               →  visual embeddings
+  ├── all-MiniLM-L6-v2   →  semantic text embeddings
+  ├── Supabase + pgvector →  persistent object memory
+  └── Claude API          →  natural language answer
+        │
+        ▼
+  React + Vite Frontend  (port 5175)
+  ├── Live camera feed (iPhone Continuity Camera supported)
+  ├── Voice input / output (Web Speech API)
+  └── Streaming SSE responses
 ```
 
 ---
 
-## Getting Started
+## Setup
 
 ### Prerequisites
 
-- Node.js 18+
 - Python 3.10+
-- A [Supabase](https://supabase.com/) project with pgvector enabled
+- Node.js 18+
+- A [Supabase](https://supabase.com/) project with `pgvector` enabled
 - An [Anthropic API key](https://console.anthropic.com/)
+- Apple Silicon recommended (Florence-2 runs on MPS); CPU fallback works but is slower
 
-### 1. Backend Setup
+### Backend
 
 ```bash
 cd backend
 pip install -r requirements.txt
+cp .env.example .env   # fill in your keys
+uvicorn main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-Create a `.env` file in `backend/`:
-
-```
-SUPABASE_URL=your_supabase_url
-SUPABASE_KEY=your_supabase_service_role_key
-SUPABASE_ANON_KEY=your_supabase_anon_key
-ANTHROPIC_API_KEY=your_anthropic_api_key
-ANTHROPIC_MODEL=claude-sonnet-4-6
-```
-
-Start the server:
-
-```bash
-uvicorn main:app --host 0.0.0.0 --port 8010
-```
-
-### 2. Frontend Setup
+### Frontend
 
 ```bash
 cd frontend
@@ -130,15 +100,39 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173` for the main app, and `http://localhost:8010/capture` on a phone or second device for camera capture.
+Open `http://localhost:5175` and grant camera access.
+
+For iPhone Continuity Camera: open in Safari on macOS, enable in **Settings → AirPlay & Handoff**.
 
 ---
 
-## Built With
+## Repo structure
 
-- [React](https://react.dev/) + [Vite](https://vitejs.dev/) (frontend)
-- [FastAPI](https://fastapi.tiangolo.com/) (backend)
-- [CLIP (clip-ViT-B-32)](https://github.com/openai/CLIP) (visual embeddings)
-- [Claude Vision](https://www.anthropic.com/) (natural language answer synthesis)
-- [Supabase](https://supabase.com/) + pgvector (vector storage and semantic search)
-- Web Speech API (voice input and output)
+```
+Senova/
+├── backend/
+│   ├── main.py                   # FastAPI app, SSE streaming, frame ingestion
+│   ├── services/
+│   │   ├── florence2.py          # Florence-2 detection, captioning, OCR
+│   │   ├── object_memory.py      # Indexing pipeline, track lifecycle
+│   │   ├── object_search.py      # Multi-pass retrieval with recency ranking
+│   │   ├── clip.py               # CLIP visual embeddings
+│   │   ├── text_embeddings.py    # MiniLM semantic text embeddings
+│   │   ├── vision.py             # Claude integration, live frame injection
+│   │   ├── storage.py            # Supabase client
+│   │   └── ...
+│   └── requirements.txt
+├── frontend/
+│   ├── src/components/
+│   │   ├── LiveFeed.jsx          # Camera feed, frame upload, darkness gate
+│   │   ├── ChatPanel.jsx         # Conversation UI
+│   │   └── ...
+│   └── vite.config.js
+└── README.md
+```
+
+---
+
+## Built with
+
+Python · FastAPI · React · Vite · Florence-2 · YOLOv8 · CLIP · Claude (Anthropic) · EasyOCR · sentence-transformers · Supabase · pgvector · Apple Silicon MPS · iPhone Continuity Camera
